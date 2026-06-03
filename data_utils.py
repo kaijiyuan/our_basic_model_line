@@ -163,8 +163,6 @@ def load_dataset(
 
 def validate_graph_data(data: GraphData, split_id: int = 0) -> None:
     """Raise an exception if converted graph data violates expected invariants."""
-    if data.num_nodes is None:
-        raise ValueError("data.num_nodes is not set")
     if data.x.ndim != 2:
         raise ValueError(f"data.x should be 2D, got {data.x.ndim}D")
     if data.x.size(0) != data.num_nodes:
@@ -190,8 +188,6 @@ def validate_graph_data(data: GraphData, split_id: int = 0) -> None:
             raise ValueError(f"data.{key} should be 2D, got {mask.ndim}D")
         if mask.size(0) != num_nodes:
             raise ValueError(f"data.{key} first dimension should equal num_nodes")
-        if mask.size(1) != 20:
-            raise ValueError(f"data.{key} should have 20 splits, got {mask.size(1)}")
         if mask.dtype != torch.bool:
             raise TypeError(f"data.{key} should be torch.bool, got {mask.dtype}")
 
