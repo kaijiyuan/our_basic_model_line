@@ -40,13 +40,17 @@ The code expects DGL graph files under `data` by default:
 data/tolokers
 data/reddit
 data/weibo
+data/questions
+data/yelp
 ```
 
 Supported dataset names:
 
 ```text
-tolokers, reddit, weibo
+tolokers, reddit, weibo, questions, yelp
 ```
+
+By default, experiments use `split_id=0`.
 
 ## Fixed Experiment Settings
 
@@ -100,7 +104,7 @@ Run the label propagation baseline:
 python main.py --dataset tolokers --model lp --seed 0
 ```
 
-For the Node2Vec and LP baselines only, edges are converted to an undirected, self-loop-free graph. Other models use the original loaded graph structure.
+For the Node2Vec baseline only, edges are converted to an undirected, self-loop-free graph. Other models, including LP, use the original loaded graph structure.
 
 Available missing types:
 

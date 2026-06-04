@@ -40,7 +40,7 @@ REQUIRED_NODE_FIELDS = (
     "test_masks",
 )
 
-DATASET_CHOICES = ("tolokers", "reddit", "weibo")
+DATASET_CHOICES = ("tolokers", "reddit", "weibo", "questions", "yelp")
 
 
 def get_dataset_path(name: str, data_root: str | Path = "data") -> Path:

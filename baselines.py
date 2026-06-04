@@ -62,10 +62,9 @@ def run_label_propagation(
             "Label propagation baseline requires torch-geometric. Install it with `pip install torch-geometric`."
         ) from exc
 
-    edge_index = preprocess_structure_baseline_edge_index(data.edge_index)
     lp = LabelPropagation(num_layers=LP_NUM_LAYERS, alpha=LP_ALPHA)
     with torch.no_grad():
-        probs = lp(data.y, edge_index, mask=split.train_mask)
+        probs = lp(data.y, data.edge_index.long(), mask=split.train_mask)
         pos_probs = probs[:, 1]
         best_threshold, best_val_threshold_score = find_best_threshold_from_probs(
             pos_probs,
