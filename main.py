@@ -14,7 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from baselines import train_node2vec_mlp
+from baselines import run_label_propagation, train_node2vec_mlp
 from data_utils import DATASET_CHOICES, SplitMasks, load_dataset
 from feature_imputation import IMPUTATION_METHOD_CHOICES, impute_missing_features
 from feature_missing import MISSING_TYPE_CHOICES, apply_missing_features, summarize_missing
@@ -155,7 +155,13 @@ def main() -> None:
         imputation_method=args.imputation_method,
     )
     print_config(args, result.missing_summary)
-    if args.model == "node2vec":
+    if args.model == "lp":
+        metrics = run_label_propagation(
+            result.data,
+            result.split,
+            threshold_metric=args.threshold_metric,
+        )
+    elif args.model == "node2vec":
         metrics = train_node2vec_mlp(
             result.data,
             result.split,

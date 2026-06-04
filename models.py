@@ -5,7 +5,7 @@ import torch.nn.functional as F
 
 
 SUPERVISED_MODEL_CHOICES = ("gat", "gcn", "graphsage", "mlp")
-BASELINE_MODEL_CHOICES = ("node2vec",)
+BASELINE_MODEL_CHOICES = ("node2vec", "lp")
 MODEL_CHOICES = (*SUPERVISED_MODEL_CHOICES, *BASELINE_MODEL_CHOICES)
 
 

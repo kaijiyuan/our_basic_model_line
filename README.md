@@ -85,7 +85,7 @@ python main.py --dataset tolokers --model gcn --seed 0 --epochs 200 --split_id 0
 Available models:
 
 ```text
-gat, gcn, graphsage, mlp, node2vec
+gat, gcn, graphsage, mlp, node2vec, lp
 ```
 
 Run the structure-only Node2Vec baseline with an MLP classifier:
@@ -94,7 +94,13 @@ Run the structure-only Node2Vec baseline with an MLP classifier:
 python main.py --dataset tolokers --model node2vec --seed 0
 ```
 
-For the Node2Vec baseline only, edges are converted to an undirected, self-loop-free graph before random-walk training. Other models use the original loaded graph structure.
+Run the label propagation baseline:
+
+```powershell
+python main.py --dataset tolokers --model lp --seed 0
+```
+
+For the Node2Vec and LP baselines only, edges are converted to an undirected, self-loop-free graph. Other models use the original loaded graph structure.
 
 Available missing types:
 

@@ -6,7 +6,7 @@ import torch
 import torch.nn.functional as F
 
 from data_utils import SplitMasks
-from metrics import compute_metrics, find_best_threshold
+from metrics import compute_metrics, compute_metrics_from_probs, find_best_threshold, find_best_threshold_from_probs
 
 
 NODE2VEC_EMBEDDING_DIM = 128
@@ -19,6 +19,8 @@ NODE2VEC_Q = 1.0
 NODE2VEC_BATCH_SIZE = 128
 NODE2VEC_NUM_WORKERS = 0
 NODE2VEC_EPOCHS = 1
+LP_NUM_LAYERS = 50
+LP_ALPHA = 0.9
 
 
 class EmbeddingMLP(torch.nn.Module):
@@ -33,13 +35,51 @@ class EmbeddingMLP(torch.nn.Module):
         return self.fc2(x)
 
 
-def preprocess_node2vec_edge_index(edge_index: torch.Tensor) -> torch.Tensor:
-    """Use an undirected, self-loop-free graph only for the Node2Vec baseline."""
+def preprocess_structure_baseline_edge_index(edge_index: torch.Tensor) -> torch.Tensor:
+    """Use an undirected, self-loop-free graph for structure-only baselines."""
     edge_index = edge_index.long()
     src, dst = edge_index
     edge_index = edge_index[:, src != dst]
     edge_index = torch.cat([edge_index, edge_index.flip(0)], dim=1)
     return torch.unique(edge_index, dim=1)
+
+
+def preprocess_node2vec_edge_index(edge_index: torch.Tensor) -> torch.Tensor:
+    return preprocess_structure_baseline_edge_index(edge_index)
+
+
+def run_label_propagation(
+    data,
+    split: SplitMasks,
+    *,
+    threshold_metric: str = "gmean",
+) -> dict[str, float]:
+    """Run a structure-only label propagation baseline."""
+    try:
+        from torch_geometric.nn.models import LabelPropagation
+    except ImportError as exc:
+        raise ImportError(
+            "Label propagation baseline requires torch-geometric. Install it with `pip install torch-geometric`."
+        ) from exc
+
+    edge_index = preprocess_structure_baseline_edge_index(data.edge_index)
+    lp = LabelPropagation(num_layers=LP_NUM_LAYERS, alpha=LP_ALPHA)
+    with torch.no_grad():
+        probs = lp(data.y, edge_index, mask=split.train_mask)
+        pos_probs = probs[:, 1]
+        best_threshold, best_val_threshold_score = find_best_threshold_from_probs(
+            pos_probs,
+            data.y,
+            split.val_mask,
+            metric=threshold_metric,
+        )
+        test_metrics = compute_metrics_from_probs(pos_probs, data.y, split.test_mask, threshold=best_threshold)
+
+    test_metrics["best_epoch"] = 0.0
+    test_metrics["best_threshold"] = float(best_threshold)
+    test_metrics["threshold_metric"] = threshold_metric
+    test_metrics["best_val_threshold_score"] = float(best_val_threshold_score)
+    return test_metrics
 
 
 def train_node2vec_mlp(

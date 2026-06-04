@@ -14,8 +14,18 @@ def compute_metrics(
     threshold: float,
 ) -> dict[str, float]:
     logits_eval = logits[mask].detach().cpu()
-    y_eval = y[mask].detach().cpu()
     probs = F.softmax(logits_eval, dim=1)[:, 1]
+    return compute_metrics_from_probs(probs, y, mask, threshold=threshold)
+
+
+def compute_metrics_from_probs(
+    probs: torch.Tensor,
+    y: torch.Tensor,
+    mask: torch.Tensor,
+    threshold: float,
+) -> dict[str, float]:
+    probs = probs[mask].detach().cpu() if probs.ndim == 1 and probs.size(0) == y.size(0) else probs.detach().cpu()
+    y_eval = y[mask].detach().cpu()
     preds = (probs >= threshold).long()
 
     y_np = y_eval.numpy()
@@ -75,6 +85,44 @@ def find_best_threshold(
     best_score = float("-inf")
     for threshold in thresholds:
         metrics = compute_metrics(logits, y, mask, threshold=threshold)
+        if metric not in metrics:
+            available = ", ".join(sorted(metrics))
+            raise ValueError(f"Unknown threshold_metric: {metric}. Available: {available}")
+        score = metrics[metric]
+        if not math.isfinite(score):
+            continue
+        if score > best_score:
+            best_score = float(score)
+            best_threshold = float(threshold)
+
+    if best_threshold is None:
+        raise ValueError(
+            f"Could not select a threshold: no candidate produced a finite validation {metric!r} score."
+        )
+    return best_threshold, best_score
+
+
+def find_best_threshold_from_probs(
+    probs: torch.Tensor,
+    y: torch.Tensor,
+    mask: torch.Tensor,
+    metric: str = "gmean",
+    thresholds: list[float] | None = None,
+) -> tuple[float, float]:
+    """Select the threshold with the best validation metric from positive-class probabilities."""
+    probs_eval = probs[mask].detach().cpu()
+    if thresholds is None:
+        if probs_eval.numel() == 0:
+            raise ValueError("Threshold search mask selects no nodes.")
+        quantiles = torch.linspace(0.0, 1.0, steps=101)
+        adaptive = torch.quantile(probs_eval, quantiles).tolist()
+        fixed = [i / 20 for i in range(2, 19)]
+        thresholds = sorted({float(t) for t in [*fixed, *adaptive] if 0.0 <= float(t) <= 1.0})
+
+    best_threshold: float | None = None
+    best_score = float("-inf")
+    for threshold in thresholds:
+        metrics = compute_metrics_from_probs(probs, y, mask, threshold=threshold)
         if metric not in metrics:
             available = ", ".join(sorted(metrics))
             raise ValueError(f"Unknown threshold_metric: {metric}. Available: {available}")
