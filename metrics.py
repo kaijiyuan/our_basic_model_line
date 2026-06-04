@@ -11,7 +11,7 @@ def compute_metrics(
     logits: torch.Tensor,
     y: torch.Tensor,
     mask: torch.Tensor,
-    threshold: float = 0.5,
+    threshold: float,
 ) -> dict[str, float]:
     logits_eval = logits[mask].detach().cpu()
     y_eval = y[mask].detach().cpu()

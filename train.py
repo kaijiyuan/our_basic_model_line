@@ -52,7 +52,7 @@ def train_model(
             with torch.no_grad():
                 logits_eval = model(data.x, data.edge_index)
                 val_loss = F.cross_entropy(logits_eval[split.val_mask], data.y[split.val_mask])
-                val_metrics = compute_metrics(logits_eval, data.y, split.val_mask)
+                val_metrics = compute_metrics(logits_eval, data.y, split.val_mask, threshold=0.5)
             score = val_metrics.get(select_metric)
             if score is None:
                 available = ", ".join(sorted(val_metrics))

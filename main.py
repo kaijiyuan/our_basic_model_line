@@ -14,6 +14,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
+from baselines import train_node2vec_mlp
 from data_utils import DATASET_CHOICES, SplitMasks, load_dataset
 from feature_imputation import IMPUTATION_METHOD_CHOICES, impute_missing_features
 from feature_missing import MISSING_TYPE_CHOICES, apply_missing_features, summarize_missing
@@ -154,20 +155,35 @@ def main() -> None:
         imputation_method=args.imputation_method,
     )
     print_config(args, result.missing_summary)
-    metrics = train_model(
-        result.data,
-        result.split,
-        model_name=args.model,
-        hidden=args.hidden,
-        lr=args.lr,
-        epochs=args.epochs,
-        dropout=args.dropout,
-        weight_decay=args.weight_decay,
-        select_metric=args.select_metric,
-        threshold_metric=args.threshold_metric,
-        log_every=args.log_every,
-        verbose=True,
-    )
+    if args.model == "node2vec":
+        metrics = train_node2vec_mlp(
+            result.data,
+            result.split,
+            hidden=args.hidden,
+            lr=args.lr,
+            epochs=args.epochs,
+            dropout=args.dropout,
+            weight_decay=args.weight_decay,
+            select_metric=args.select_metric,
+            threshold_metric=args.threshold_metric,
+            log_every=args.log_every,
+            verbose=True,
+        )
+    else:
+        metrics = train_model(
+            result.data,
+            result.split,
+            model_name=args.model,
+            hidden=args.hidden,
+            lr=args.lr,
+            epochs=args.epochs,
+            dropout=args.dropout,
+            weight_decay=args.weight_decay,
+            select_metric=args.select_metric,
+            threshold_metric=args.threshold_metric,
+            log_every=args.log_every,
+            verbose=True,
+        )
     print_result(metrics)
 
 

@@ -4,7 +4,9 @@ import torch
 import torch.nn.functional as F
 
 
-MODEL_CHOICES = ("gat", "gcn", "graphsage", "mlp")
+SUPERVISED_MODEL_CHOICES = ("gat", "gcn", "graphsage", "mlp")
+BASELINE_MODEL_CHOICES = ("node2vec",)
+MODEL_CHOICES = (*SUPERVISED_MODEL_CHOICES, *BASELINE_MODEL_CHOICES)
 
 
 class MLP(torch.nn.Module):
@@ -140,7 +142,7 @@ def build_model(
     try:
         return builders[model_name](in_feats, hidden, out_feats, dropout)
     except KeyError as exc:
-        choices = ", ".join(MODEL_CHOICES)
+        choices = ", ".join(SUPERVISED_MODEL_CHOICES)
         raise ValueError(f"Unknown model {model_name!r}. Available: {choices}") from exc
 
 
