@@ -5,9 +5,9 @@ from copy import deepcopy
 import torch
 import torch.nn.functional as F
 
-from src.data_utils import SplitMasks
-from src.metrics import compute_metrics, find_best_threshold
-from src.models import build_model
+from data_utils import SplitMasks
+from metrics import compute_metrics, find_best_threshold
+from models import build_model
 
 
 def train_model(
@@ -36,7 +36,6 @@ def train_model(
     best_epoch = 0
     best_score = float("-inf")
     best_state = deepcopy(model.state_dict())
-    best_val_metrics: dict[str, float] = {}
 
     for epoch in range(1, epochs + 1):
         model.train()
@@ -67,7 +66,6 @@ def train_model(
                 best_score = score
                 best_epoch = epoch
                 best_state = deepcopy(model.state_dict())
-                best_val_metrics = val_metrics
             if verbose:
                 print(
                     f"Epoch {epoch:03d} | "

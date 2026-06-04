@@ -10,9 +10,9 @@ def apply_missing_features(
     x: torch.Tensor,
     missing_type: str,
     missing_ratio: float,
-    seed: int = 42,
+    seed: int,
 ) -> tuple[torch.Tensor, torch.Tensor]:
-    """Mask features across the full dataset and fill masked entries with zero."""
+    """Mask features across the full dataset and mark masked entries as NaN."""
     missing_type = missing_type.lower()
     if missing_type not in MISSING_TYPE_CHOICES:
         choices = ", ".join(MISSING_TYPE_CHOICES)
@@ -47,9 +47,9 @@ def apply_missing_features(
             )[:num_missing_nodes].to(device=x.device)
             missing_mask[selected_nodes, :] = True
 
-    x_filled = x.clone()
-    x_filled[missing_mask] = 0.0
-    return x_filled, missing_mask
+    x_masked = x.clone()
+    x_masked[missing_mask] = float("nan")
+    return x_masked, missing_mask
 
 
 def summarize_missing(missing_mask: torch.Tensor) -> dict[str, int | float]:

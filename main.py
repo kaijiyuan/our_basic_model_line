@@ -10,14 +10,15 @@ from typing import Any
 import numpy as np
 import torch
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parent
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-from src.data_utils import DATASET_CHOICES, SplitMasks, load_dataset
-from src.feature_missing import MISSING_TYPE_CHOICES, apply_missing_features, summarize_missing
-from src.models import MODEL_CHOICES
-from src.train import train_model
+from data_utils import DATASET_CHOICES, SplitMasks, load_dataset
+from feature_imputation import IMPUTATION_METHOD_CHOICES, impute_missing_features
+from feature_missing import MISSING_TYPE_CHOICES, apply_missing_features, summarize_missing
+from models import MODEL_CHOICES
+from train import train_model
 
 
 @dataclass
@@ -50,7 +51,8 @@ def parse_args() -> argparse.Namespace:
 
     parser.add_argument("--missing_type", type=str, default="feature", choices=MISSING_TYPE_CHOICES)
     parser.add_argument("--missing_ratio", type=float, default=0.995)
-    parser.add_argument("--missing_seed", type=int, default=42)
+    parser.add_argument("--missing_seed", type=int, default=None)
+    parser.add_argument("--imputation_method", type=str, default="zero", choices=IMPUTATION_METHOD_CHOICES)
     parser.add_argument("--model", type=str, default="gcn", choices=MODEL_CHOICES)
 
     parser.add_argument("--hidden", type=int, default=32)
@@ -66,6 +68,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", type=str, default="auto", choices=["auto", "cpu", "cuda"])
 
     args = parser.parse_args()
+    if args.missing_seed is None:
+        args.missing_seed = args.seed
     if not 0.0 <= args.missing_ratio <= 1.0:
         parser.error(f"missing_ratio must be in [0, 1], got {args.missing_ratio}")
     if not 0.0 <= args.dropout <= 1.0:
@@ -82,6 +86,7 @@ def build_masked_data(
     missing_type: str,
     missing_ratio: float,
     missing_seed: int,
+    imputation_method: str,
 ) -> MaskedDataResult:
     data, split = load_dataset(
         name=dataset,
@@ -95,6 +100,7 @@ def build_masked_data(
         missing_ratio=missing_ratio,
         seed=missing_seed,
     )
+    data.x = impute_missing_features(data.x, method=imputation_method)
     return MaskedDataResult(
         data=data,
         split=split,
@@ -108,7 +114,7 @@ def print_config(args: argparse.Namespace, summary: dict[str, int | float]) -> N
         f"split={args.split_id} | "
         f"{args.missing_type}@{args.missing_ratio * 100:.1f}% | "
         f"actual={summary['actual_missing_ratio'] * 100:.3f}% | "
-        f"zero | "
+        f"{args.imputation_method} | "
         f"{args.model} | "
         f"lr={args.lr} | "
         f"dropout={args.dropout} | "
@@ -148,6 +154,7 @@ def main() -> None:
         missing_type=args.missing_type,
         missing_ratio=args.missing_ratio,
         missing_seed=args.missing_seed,
+        imputation_method=args.imputation_method,
     )
     print_config(args, result.missing_summary)
     metrics = train_model(

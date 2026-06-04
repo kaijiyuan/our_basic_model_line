@@ -20,6 +20,10 @@ class GraphData:
     edge_index: torch.Tensor
     y: torch.Tensor
     num_nodes: int
+    train_masks: torch.Tensor | None = None
+    val_masks: torch.Tensor | None = None
+    test_masks: torch.Tensor | None = None
+    edge_count: torch.Tensor | None = None
 
     def to(self, device: str | torch.device) -> GraphData:
         for name, value in vars(self).items():
@@ -82,10 +86,10 @@ def dgl_to_graph_data(g) -> GraphData:
         edge_index=edge_index,
         y=g.ndata["label"].long().view(-1),
         num_nodes=g.num_nodes(),
+        train_masks=g.ndata["train_masks"].bool(),
+        val_masks=g.ndata["val_masks"].bool(),
+        test_masks=g.ndata["test_masks"].bool(),
     )
-    data.train_masks = g.ndata["train_masks"].bool()
-    data.val_masks = g.ndata["val_masks"].bool()
-    data.test_masks = g.ndata["test_masks"].bool()
 
     if "count" in g.edata:
         data.edge_count = g.edata["count"].float().view(-1)
@@ -100,27 +104,38 @@ def load_dgl_as_graph_data(path: str | Path, device: str | torch.device = "cpu")
     return data.to(device)
 
 
+def _require_split_mask_fields(data: GraphData) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    train_masks = data.train_masks
+    val_masks = data.val_masks
+    test_masks = data.test_masks
+    if train_masks is None:
+        raise ValueError("data.train_masks is not set")
+    if val_masks is None:
+        raise ValueError("data.val_masks is not set")
+    if test_masks is None:
+        raise ValueError("data.test_masks is not set")
+    return train_masks, val_masks, test_masks
+
+
 def get_split_masks(data: GraphData, split_id: int = 0) -> SplitMasks:
     """Return train/val/test masks for one split from [num_nodes, num_splits] masks."""
-    for key in ("train_masks", "val_masks", "test_masks"):
-        if not hasattr(data, key):
-            raise AttributeError(f"data has no attribute '{key}'")
+    train_masks, val_masks, test_masks = _require_split_mask_fields(data)
 
-    mask_shapes = {tuple(getattr(data, key).shape) for key in ("train_masks", "val_masks", "test_masks")}
+    mask_shapes = {tuple(mask.shape) for mask in (train_masks, val_masks, test_masks)}
     if len(mask_shapes) != 1:
         raise ValueError(f"train/val/test masks have inconsistent shapes: {sorted(mask_shapes)}")
 
-    if data.train_masks.ndim != 2:
-        raise ValueError(f"Expected masks to be 2D, got shape {tuple(data.train_masks.shape)}")
+    if train_masks.ndim != 2:
+        raise ValueError(f"Expected masks to be 2D, got shape {tuple(train_masks.shape)}")
 
-    num_splits = data.train_masks.size(1)
+    num_splits = train_masks.size(1)
     if split_id < 0 or split_id >= num_splits:
         raise ValueError(f"split_id must be in [0, {num_splits - 1}], got {split_id}")
 
     split = SplitMasks(
-        train_mask=data.train_masks[:, split_id].bool(),
-        val_mask=data.val_masks[:, split_id].bool(),
-        test_mask=data.test_masks[:, split_id].bool(),
+        train_mask=train_masks[:, split_id].bool(),
+        val_mask=val_masks[:, split_id].bool(),
+        test_mask=test_masks[:, split_id].bool(),
     )
 
     if (split.train_mask & split.val_mask).any():
@@ -161,7 +176,7 @@ def load_dataset(
     return data, split
 
 
-def validate_graph_data(data: GraphData, split_id: int = 0) -> None:
+def validate_graph_data(data: GraphData) -> None:
     """Raise an exception if converted graph data violates expected invariants."""
     if data.x.ndim != 2:
         raise ValueError(f"data.x should be 2D, got {data.x.ndim}D")
@@ -182,8 +197,8 @@ def validate_graph_data(data: GraphData, split_id: int = 0) -> None:
         raise ValueError("data.x contains NaN or Inf")
 
     num_nodes = data.num_nodes
-    for key in ("train_masks", "val_masks", "test_masks"):
-        mask = getattr(data, key)
+    masks = _require_split_mask_fields(data)
+    for key, mask in zip(("train_masks", "val_masks", "test_masks"), masks):
         if mask.ndim != 2:
             raise ValueError(f"data.{key} should be 2D, got {mask.ndim}D")
         if mask.size(0) != num_nodes:
@@ -191,43 +206,5 @@ def validate_graph_data(data: GraphData, split_id: int = 0) -> None:
         if mask.dtype != torch.bool:
             raise TypeError(f"data.{key} should be torch.bool, got {mask.dtype}")
 
-    if hasattr(data, "edge_count") and data.edge_count.size(0) != data.edge_index.size(1):
+    if data.edge_count is not None and data.edge_count.size(0) != data.edge_index.size(1):
         raise ValueError("data.edge_count length should equal number of edges")
-
-    get_split_masks(data, split_id)
-
-
-def check_graph_data(data: GraphData, split_id: int = 0) -> None:
-    """Print a compact report for converted graph data."""
-    validate_graph_data(data, split_id=split_id)
-
-    print(data)
-    print("x:", tuple(data.x.shape), data.x.dtype, data.x.device)
-    print("edge_index:", tuple(data.edge_index.shape), data.edge_index.dtype, data.edge_index.device)
-    print("y:", tuple(data.y.shape), data.y.dtype, data.y.device)
-    print("train_masks:", tuple(data.train_masks.shape), data.train_masks.dtype)
-    print("val_masks:", tuple(data.val_masks.shape), data.val_masks.dtype)
-    print("test_masks:", tuple(data.test_masks.shape), data.test_masks.dtype)
-
-    if hasattr(data, "edge_count"):
-        print("edge_count:", tuple(data.edge_count.shape), data.edge_count.dtype)
-
-    split = get_split_masks(data, split_id)
-    print(f"\n[Split {split_id}]")
-    print("train:", int(split.train_mask.sum()))
-    print("val:", int(split.val_mask.sum()))
-    print("test:", int(split.test_mask.sum()))
-    print("train & val overlap:", int((split.train_mask & split.val_mask).sum()))
-    print("train & test overlap:", int((split.train_mask & split.test_mask).sum()))
-    print("val & test overlap:", int((split.val_mask & split.test_mask).sum()))
-    print("covered nodes:", int((split.train_mask | split.val_mask | split.test_mask).sum()))
-    print("num_nodes:", data.num_nodes)
-
-    print("\n[Feature check]")
-    print("NaN:", int(torch.isnan(data.x).sum()))
-    print("Inf:", int(torch.isinf(data.x).sum()))
-
-    print("\n[Label distribution]")
-    labels, counts = torch.unique(data.y, return_counts=True)
-    for label, count in zip(labels.tolist(), counts.tolist()):
-        print(f"label {label}: {count}, ratio={count / data.num_nodes:.6f}")
