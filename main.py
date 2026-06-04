@@ -21,6 +21,10 @@ from models import MODEL_CHOICES
 from train import train_model
 
 
+MISSING_RATIO = 0.995
+DROPOUT = 0.1
+
+
 @dataclass
 class MaskedDataResult:
     data: Any
@@ -36,10 +40,8 @@ def set_seed(seed: int) -> None:
 
 
 def resolve_device(device: str) -> torch.device:
-    if device == "auto":
-        return torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device == "cuda" and not torch.cuda.is_available():
-        raise RuntimeError("CUDA was requested, but CUDA is not available.")
+        return torch.device("cpu")
     return torch.device(device)
 
 
@@ -50,30 +52,23 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--split_id", type=int, default=0)
 
     parser.add_argument("--missing_type", type=str, default="feature", choices=MISSING_TYPE_CHOICES)
-    parser.add_argument("--missing_ratio", type=float, default=0.995)
-    parser.add_argument("--missing_seed", type=int, default=None)
     parser.add_argument("--imputation_method", type=str, default="zero", choices=IMPUTATION_METHOD_CHOICES)
     parser.add_argument("--model", type=str, default="gcn", choices=MODEL_CHOICES)
 
     parser.add_argument("--hidden", type=int, default=32)
     parser.add_argument("--lr", type=float, default=0.005)
     parser.add_argument("--epochs", type=int, default=200)
-    parser.add_argument("--dropout", type=float, default=0.1)
     parser.add_argument("--weight_decay", type=float, default=5e-4)
     parser.add_argument("--select_metric", type=str, default="auc")
     parser.add_argument("--threshold_metric", type=str, default="gmean", choices=["fraud_f1", "gmean", "macro_f1"])
     parser.add_argument("--log_every", type=int, default=10)
 
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--device", type=str, default="auto", choices=["auto", "cpu", "cuda"])
+    parser.add_argument("--device", type=str, default="cuda", choices=["cpu", "cuda"])
 
     args = parser.parse_args()
-    if args.missing_seed is None:
-        args.missing_seed = args.seed
-    if not 0.0 <= args.missing_ratio <= 1.0:
-        parser.error(f"missing_ratio must be in [0, 1], got {args.missing_ratio}")
-    if not 0.0 <= args.dropout <= 1.0:
-        parser.error(f"dropout must be in [0, 1], got {args.dropout}")
+    args.missing_ratio = MISSING_RATIO
+    args.dropout = DROPOUT
     return args
 
 
@@ -85,7 +80,7 @@ def build_masked_data(
     device: torch.device,
     missing_type: str,
     missing_ratio: float,
-    missing_seed: int,
+    seed: int,
     imputation_method: str,
 ) -> MaskedDataResult:
     data, split = load_dataset(
@@ -98,7 +93,7 @@ def build_masked_data(
         data.x,
         missing_type=missing_type,
         missing_ratio=missing_ratio,
-        seed=missing_seed,
+        seed=seed,
     )
     data.x = impute_missing_features(data.x, method=imputation_method)
     return MaskedDataResult(
@@ -153,7 +148,7 @@ def main() -> None:
         device=device,
         missing_type=args.missing_type,
         missing_ratio=args.missing_ratio,
-        missing_seed=args.missing_seed,
+        seed=args.seed,
         imputation_method=args.imputation_method,
     )
     print_config(args, result.missing_summary)

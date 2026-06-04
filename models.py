@@ -128,7 +128,7 @@ def build_model(
     in_feats: int,
     hidden: int,
     out_feats: int,
-    dropout: float = 0.5,
+    dropout: float,
 ) -> torch.nn.Module:
     model_name = model_name.lower()
     builders = {
