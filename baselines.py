@@ -65,6 +65,7 @@ def run_label_propagation(
     lp = LabelPropagation(num_layers=LP_NUM_LAYERS, alpha=LP_ALPHA)
     with torch.no_grad():
         probs = lp(data.y, data.edge_index.long(), mask=split.train_mask)
+        probs = probs / probs.sum(dim=1, keepdim=True).clamp_min(1e-12)
         pos_probs = probs[:, 1]
         best_threshold, best_val_threshold_score = find_best_threshold_from_probs(
             pos_probs,

@@ -13,8 +13,7 @@ def compute_metrics(
     mask: torch.Tensor,
     threshold: float,
 ) -> dict[str, float]:
-    logits_eval = logits[mask].detach().cpu()
-    probs = F.softmax(logits_eval, dim=1)[:, 1]
+    probs = F.softmax(logits, dim=1)[:, 1]
     return compute_metrics_from_probs(probs, y, mask, threshold=threshold)
 
 
@@ -24,7 +23,12 @@ def compute_metrics_from_probs(
     mask: torch.Tensor,
     threshold: float,
 ) -> dict[str, float]:
-    probs = probs[mask].detach().cpu() if probs.ndim == 1 and probs.size(0) == y.size(0) else probs.detach().cpu()
+    if probs.ndim != 1:
+        raise ValueError(f"probs must be 1D positive-class probabilities, got shape {tuple(probs.shape)}")
+    if probs.size(0) != y.size(0):
+        raise ValueError(f"probs length must equal y length, got {probs.size(0)} and {y.size(0)}")
+
+    probs = probs[mask].detach().cpu()
     y_eval = y[mask].detach().cpu()
     preds = (probs >= threshold).long()
 

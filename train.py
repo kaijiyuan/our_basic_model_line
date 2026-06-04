@@ -42,8 +42,7 @@ def train_model(
         optimizer.zero_grad()
         logits = model(data.x, data.edge_index)
         loss_ce = F.cross_entropy(logits[split.train_mask], data.y[split.train_mask])
-        loss = loss_ce
-        loss.backward()
+        loss_ce.backward()
         optimizer.step()
 
         should_eval = epoch == 1 or epoch == epochs or (log_every > 0 and epoch % log_every == 0)
@@ -69,7 +68,6 @@ def train_model(
             if verbose:
                 print(
                     f"Epoch {epoch:03d} | "
-                    f"Train Loss: {loss.item():.4f} | "
                     f"CE: {loss_ce.item():.4f} | "
                     f"Val Loss: {val_loss.item():.4f} | "
                     f"Val AUC: {val_metrics['auc']:.4f} | "
