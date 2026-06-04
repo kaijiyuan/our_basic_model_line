@@ -23,6 +23,8 @@ from train import train_model
 
 MISSING_RATIO = 0.995
 DROPOUT = 0.1
+HIDDEN = 32
+LR = 0.005
 
 
 @dataclass
@@ -55,8 +57,6 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--imputation_method", type=str, default="zero", choices=IMPUTATION_METHOD_CHOICES)
     parser.add_argument("--model", type=str, default="gcn", choices=MODEL_CHOICES)
 
-    parser.add_argument("--hidden", type=int, default=32)
-    parser.add_argument("--lr", type=float, default=0.005)
     parser.add_argument("--epochs", type=int, default=200)
     parser.add_argument("--weight_decay", type=float, default=5e-4)
     parser.add_argument("--select_metric", type=str, default="auc")
@@ -69,6 +69,8 @@ def parse_args() -> argparse.Namespace:
     args = parser.parse_args()
     args.missing_ratio = MISSING_RATIO
     args.dropout = DROPOUT
+    args.hidden = HIDDEN
+    args.lr = LR
     return args
 
 
